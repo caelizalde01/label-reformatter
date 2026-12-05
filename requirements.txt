@@ -1,0 +1,5 @@
+# Required
+pillow>=10.0
+
+# OCR engine (pip-only: no separate program, no admin rights)
+rapidocr-onnxruntime>=1.2

@@ -1,0 +1,69 @@
+# ============================================================
+# .gitignore for labelAutomation3.0 (Slide Label Renamer 3)
+# Lines starting with # are comments. Each other line is a
+# pattern: matching files/folders are NOT tracked by Git.
+# ============================================================
+
+# --- Python cache / compiled files (recreated automatically) ---
+__pycache__/
+*.py[cod]
+*$py.class
+
+# --- Virtual environments (rebuild from requirements.txt) ---
+.venv/
+venv/
+env/
+.env/
+packaging/.buildenv/
+
+# --- PyInstaller build output (rebuild with build scripts) ---
+# Keep label_renamer3.spec: it's a hand-edited build recipe.
+build/
+dist/
+packaging/build/
+packaging/dist/
+
+# --- Finished installers / app bundles (attach to GitHub Releases instead) ---
+*.dmg
+*.app/
+*.exe
+*.msi
+*.pkg
+*.zip
+
+# --- Secrets and local settings (never commit) ---
+.env
+.env.*
+*.pem
+*.key
+secrets.*
+credentials.*
+.claude/settings.local.json
+.claude/.cc-writes/
+
+# --- Operating-system clutter ---
+.DS_Store
+.AppleDouble
+._*
+Thumbs.db
+desktop.ini
+
+# --- Editor / IDE settings ---
+.vscode/
+.idea/
+*.swp
+*~
+
+# --- Logs, test and tool caches ---
+*.log
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# --- Data the app processes (uncomment if you keep sample images here) ---
+# input/
+# output/
+# *.tif
+# *.jpg
