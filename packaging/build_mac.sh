@@ -75,7 +75,7 @@ cp "$BFTOOLS/bioformats_package.jar" "$BUILD/bftools/"
 # ---------------------------------------------------------------- app
 say "Building the app (a few minutes)"
 rm -rf "$DIST" "$HERE/work"
-"$VENV/bin/pyinstaller" --noconfirm --clean --log-level WARN \
+"$VENV/bin/python" -m PyInstaller --noconfirm --clean --log-level WARN \
     --distpath "$DIST" --workpath "$HERE/work" "$HERE/label_renamer3.spec"
 
 APP="$DIST/$NAME.app"

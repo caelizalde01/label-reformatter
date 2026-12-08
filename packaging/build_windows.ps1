@@ -102,7 +102,7 @@ if (Test-Path (Join-Path $Bf "logback.xml")) { Copy-Item (Join-Path $Bf "logback
 # ---------------------------------------------------------------- app
 Say "Building the app (a few minutes)"
 foreach ($d in @($Dist, $Work)) { if (Test-Path $d) { Remove-Item -Recurse -Force $d } }
-Run (Join-Path $Venv "Scripts\pyinstaller.exe") @("--noconfirm", "--clean", "--log-level", "WARN",
+Run $VPy @("-m", "PyInstaller", "--noconfirm", "--clean", "--log-level", "WARN",
     "--distpath", $Dist, "--workpath", $Work, (Join-Path $Here "label_renamer3.spec"))
 $AppDir = Join-Path $Dist $Name
 $Internal = Join-Path $AppDir "_internal"

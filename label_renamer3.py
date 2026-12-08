@@ -152,6 +152,32 @@ def find_label(item: Path) -> Path | None:
     return sorted(hits)[0] if hits else None
 
 
+def find_leftovers(item: Path) -> list[Path]:
+    """Extra per-series TIFFs left beside Image_<n>.tif by a bfconvert run
+    that wrote every series (Image_<n>_s0.tif, Image_<n>_s1.tif, ...)."""
+    if not is_pending(item):
+        return []
+    pattern = re.compile(rf"^{re.escape(item.stem)}_?s\d+\.tiff?$", re.IGNORECASE)
+    try:
+        hits = [p for p in item.parent.iterdir() if pattern.match(p.name) and p.is_file()]
+    except OSError:
+        return []
+    return sorted(hits, key=lambda p: [int(t) if t.isdigit() else t.lower()
+                                        for t in re.split(r"(\d+)", p.name)])
+
+
+def describe_files(names: list[str]) -> str:
+    """'a', 'a and b', or 'a, 4 series files and b' for status messages."""
+    series = [n for n in names if re.search(r"_?s\d+\.tiff?$", n, re.I)
+              and not n.lower().endswith("_overview.tif")]
+    others = [n for n in names if n not in series]
+    if len(series) > 2:
+        others.insert(min(1, len(others)), f"{len(series)} series files ({series[0]} …)")
+    else:
+        others[min(1, len(others)):min(1, len(others))] = series
+    return ", ".join(others[:-1]) + (" and " if len(others) > 1 else "") + others[-1]
+
+
 def folder_age(path: Path) -> float:
     """Seconds since `path` was last written: for a slide, the newer of its
     image and overview files; for a folder, the newest file inside it."""
@@ -496,6 +522,24 @@ def interpret(lines: list[tuple[Box, str]]) -> dict:
     return found
 
 
+def orientation_score(found: dict) -> int:
+    """How well one rotation of a label read: 1 per value found, +1 if the
+    label is the right way up.
+
+    The OCR engine quietly reads upside-down and sideways text too, so finding
+    both values does not prove the picture is upright. Upright means: both
+    lines run across (wider than tall), and the ID, which is the top line on
+    these labels, sits above the date, which is the bottom one.
+    """
+    score = len(found)
+    if "id" in found and "date" in found:
+        id_box, date_box = found["id"]["box"], found["date"]["box"]
+        across = all((b[2] - b[0]) > 1.5 * (b[3] - b[1]) for b in (id_box, date_box))
+        if across and id_box[3] <= date_box[1] + 0.5 * (date_box[3] - date_box[1]):
+            score += 1
+    return score
+
+
 def read_label(path: Path, engine: OcrEngine | None, rotation_hint: int = 90) -> tuple[LabelRead, int]:
     """Read one label photo. Returns (result, rotation that worked)."""
     out = LabelRead()
@@ -525,11 +569,12 @@ def read_label(path: Path, engine: OcrEngine | None, rotation_hint: int = 90) ->
             lines = []
         lines = [(tuple(int(v * scale) for v in box), text) for box, text in lines]
         found = interpret(lines)
-        if best is None or len(found) > len(best[2]):
-            best = (rot, upright, found, lines)
-        if len(found) == 2:
+        score = orientation_score(found)
+        if best is None or score > best[0]:
+            best = (score, rot, upright, found, lines)
+        if score == 3:                 # both read, and the right way up
             break
-    rot, upright, found, lines = best
+    _score, rot, upright, found, lines = best
 
     parts: list[Part] = []
     if "id" in found:
@@ -1751,9 +1796,10 @@ class App(ttk.Frame):
             self.rename_btn.state(["disabled"])
         else:
             gone = [f"{folder.stem}_Overview.tif"] if self.current_key is not None else []
+            gone += [p.name for p in find_leftovers(folder)]
             if self.delete_var.get():
                 gone.append(folder.name)
-            tail = (", then remove " + " and ".join(gone)) if gone else ""
+            tail = (", then remove " + describe_files(gone)) if gone else ""
             if not self.delete_var.get():
                 tail += f"; {folder.name} moves into the folder too"
             self.preview_note.configure(
@@ -1953,7 +1999,8 @@ class App(ttk.Frame):
                                            f"was changed:\n{exc}", parent=self)
             return False
 
-        ctx = {"item": item, "overview": find_label(item), "target": target,
+        ctx = {"item": item, "overview": find_label(item), "leftovers": find_leftovers(item),
+               "target": target,
                "png": target / f"{new_name}.png", "key": self.current_key,
                "delete_tif": bool(self.delete_var.get())}
         self._set_busy(True, f"Converting {item.name}  →  {new_name}/{new_name}.png …")
@@ -1997,6 +2044,9 @@ class App(ttk.Frame):
         todo: list[tuple[Path, Path]] = []
         if ctx["overview"] is not None:
             todo.append((ctx["overview"], hold / ctx["overview"].name))
+        for extra in ctx.get("leftovers", []):
+            if extra.exists():
+                todo.append((extra, hold / extra.name))
         todo.append((item, (hold if ctx["delete_tif"] else target) / item.name))
         moves: list[tuple[Path, Path]] = []          # (where it is now, where it was)
         failed: list[str] = []
@@ -2024,7 +2074,7 @@ class App(ttk.Frame):
         removed = [was.name for now, was in moves if now.parent == hold]
         done = f"Converted  {item.name}  →  {target.name}/{png.name}"
         if removed:
-            done += ", removed " + " and ".join(removed)
+            done += ", removed " + describe_files(removed)
         nxt = self.next_pending()
         if self.follow_var.get() and nxt is not None:
             self._highlight_row(nxt)

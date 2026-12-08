@@ -94,7 +94,9 @@ Keys: `Enter` convert · `F5` re-read the label · `Ctrl+M` manual name ·
   compared pixel-for-pixel with the TIFF; if that fails, nothing is changed.
 * The microscope's OME-XML metadata is copied into the PNG (text chunk
   `Description`) and the pixel size into the PNG's resolution field.
-* `Image_<n>_Overview.tif` is removed.
+* `Image_<n>_Overview.tif` is removed, and so are any per-series leftovers
+  of the same slide (`Image_<n>_s0.tif`, `Image_<n>_s1.tif`, … — what
+  bfconvert/batchConvert writes when it converts every series of a .vsi).
 * `Image_<n>.tif` is removed too, since the PNG replaces it. Untick
   **Remove Image_<n>.tif once converted** to keep it: it is then moved into
   the new folder beside the PNG instead.
@@ -135,6 +137,11 @@ double-click `packaging\build_windows.bat`. Java and bftools are downloaded
 automatically if they are not on the PC. Gives
 `packaging\dist\Slide-Label-Renamer-3-Setup.exe` (or a `.zip` without Inno
 Setup). It installs per user, without admin rights.
+
+**App icon** — run `python packaging/make_icons.py my_icon.png` (a square
+PNG, ideally 1024 × 1024) before building. It writes `packaging/icon.icns`
+and `packaging/icon.ico`, which both builds pick up automatically; without
+them the app gets PyInstaller's default icon.
 
 Both builds run the app's self-test at the end. You can run it any time:
 `<app> --selftest [folder with a .vsi]`.
